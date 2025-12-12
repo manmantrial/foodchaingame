@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>食物鏈 Canvas 互動模擬 - 初始平衡設定</title>
+
+    <style>
+        /* CSS 樣式 (保持不變) */
+        body {
+            font-family: 'Arial', 'Microsoft JhengHei', sans-serif;
+            background-color: #f0f8f0;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+            text-align: center;
+        }
+
+        header {
+            background-color: #4CAF50;
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        #container {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        #controls {
+            flex: 1;
+            padding: 15px;
+            background-color: #e8ffe8;
+            border-radius: 8px;
+            min-width: 250px;
+        }
+
+        .organism-button {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0;
+            background-color: #6a9cff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .organism-button:hover {
+            background-color: #4f7cd4;
+        }
+
+        .organism-button .icon {
+            font-size: 20px;
+            margin-right: 10px;
+        }
+
+        #ecosystem-container {
+            flex: 3;
+            position: relative;
+        }
+
+        #ecosystem-canvas {
+            border: 2px solid #4CAF50;
+            border-radius: 8px;
+            background-color: #f9fff9;
+            cursor: grab;
+        }
+
+        #trash {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            width: 80px;
+            height: 80px;
+            line-height: 80px;
+            background-color: #f44336;
+            color: white;
+            border-radius: 50%;
+            font-size: 40px;
+            z-index: 10;
+            cursor: pointer;
+            transition: transform 0.3s, background-color 0.3s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            opacity: 0.8;
+        }
+
+        #trash.active {
+            background-color: #d32f2f;
+            transform: scale(1.1);
+            opacity: 1;
+        }
+
+        #results {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #fffacd;
+            border-radius: 8px;
+            text-align: left;
+            border: 1px solid #ffd700;
+        }
+
+        #results h3 {
+            color: #d4a017;
+            margin-top: 0;
+            border-bottom: 1px solid #ffd700;
+            padding-bottom: 5px;
+        }
+
+        .count-display {
+            font-weight: bold;
+            color: #007bff;
+            margin-left: 10px;
+        }
+
+        .producer { color: #28a745; }
+        .primary { color: #ffc107; }
+        .secondary { color: #dc3545; }
+        .tertiary { color: #007bff; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>食物鏈 Canvas 互動模擬 - 初始平衡設定 ⚖️</h1>
+        <p>
+            **起始狀態：** 系統已設置一個模擬**生態金字塔**的初始平衡數量。
+            觀察數量波動以理解動態平衡！
+        </p>
+    </header>
+
+    <div id="container">
+        <div id="controls">
+            <h2>生物新增區</h2>
+            <button class="organism-button" onclick="addOrganism('grass')"><span class="icon producer">🌾</span> 增加 **草** (生產者)</button>
+            <button class="organism-button" onclick="addOrganism('rabbit')"><span class="icon primary">🐇</span> 增加 **兔子** (初級消費者)</button>
+            <button class="organism-button" onclick="addOrganism('fox')"><span class="icon secondary">🦊</span> 增加 **狐狸** (次級消費者)</button>
+            <button class="organism-button" onclick="addOrganism('eagle')"><span class="icon tertiary">🦅</span> 增加 **老鷹** (頂級消費者)</button>
+        </div>
+
+        <div id="ecosystem-container">
+            <canvas id="ecosystem-canvas" width="800" height="500"></canvas>
+            <div id="trash">🗑️</div>
+        </div>
+    </div>
+
+    <div id="results">
+        <h3>📊 生態平衡狀態分析</h3>
+        <div class="status-item">
+            **模擬運行狀態：** <span id="simulation-status" style="font-weight:bold; color:red;">🔴 未運行 (請新增生物)</span>
+        </div>
+        <hr>
+        <div class="status-item">
+            **總生物數量：** <span id="total-count" class="count-display">0</span>
+        </div>
+        <div class="status-item">
+            **草 (生產者) 數量：** <span id="grass-count" class="count-display producer">0</span>
+        </div>
+        <div class="status-item">
+            **兔子 (初級消費者) 數量：** <span id="rabbit-count" class="count-display primary">0</span>
+        </div>
+        <div class="status-item">
+            **狐狸 (次級消費者) 數量：** <span id="fox-count" class="count-display secondary">0</span>
+        </div>
+        <div class="status-item">
+            **老鷹 (頂級消費者) 數量：** <span id="eagle-count" class="count-display tertiary">0</span>
+        </div>
+        <hr>
+        <h4>🚨 族群數量影響：</h4>
+        <p id="impact-message" style="font-style: italic; color: #007bff;">系統已初始化，觀察各物種數量之間的微妙關係。</p>
+    </div>
+
+    <script>
+    // JavaScript Canvas 邏輯
+    const canvas = document.getElementById('ecosystem-canvas');
+    const ctx = canvas.getContext('2d');
+    const trash = document.getElementById('trash');
+    
+    let organisms = []; 
+    let organismCounts = { grass: 0, rabbit: 0, fox: 0, eagle: 0 };
+    let draggedOrganism = null;
+    let startX, startY;
+    const ORGANISM_SIZE = 40;
+    const SIMULATION_INTERVAL_MS = 1000; 
+    let simulationTimer = null;
+    
+    // ==========================================================
+    // *** 1. 調整後的初始數量變數 (增加基數) ***
+    // ==========================================================
+    const INITIAL_COUNTS = {
+        grass: 50,  // 增加
+        rabbit: 25, // 增加
+        fox: 12,    // 增加
+        eagle: 5    // 增加
+    };
+    
+    // ==========================================================
+    // *** 2. 調整後的生物參數 (繁殖率更高) ***
+    // ==========================================================
+    const organismData = {
+        grass: { icon: '🌾', food: null, role: '生產者', color: '#28a745' },
+        rabbit: { icon: '🐇', food: ['grass'], role: '初級消費者', color: '#ffc107', repro_chance: 0.35 }, // 提高繁殖率
+        fox: { icon: '🦊', food: ['rabbit'], role: '次級消費者', color: '#dc3545', repro_chance: 0.25 }, // 提高繁殖率
+        eagle: { icon: '🦅', food: ['rabbit', 'fox'], role: '頂級消費者', color: '#007bff', repro_chance: 0.15 } // 提高繁殖率
+    };
+
+    // --- 繪圖函數 (保持不變) ---
+    
+    function drawOrganisms() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawFoodChains();
+        
+        ctx.font = `${ORGANISM_SIZE}px Arial`;
+        organisms.forEach(org => {
+            ctx.fillText(organismData[org.type].icon, org.x, org.y);
+        });
+    }
+    
+    function drawFoodChains() {
+        organisms.forEach(predator => {
+            const foodTypes = organismData[predator.type].food;
+            if (!foodTypes) return; 
+            
+            foodTypes.forEach(foodType => {
+                const prey = organisms.filter(org => org.type === foodType);
+                
+                if (prey.length > 0) {
+                    const closestPrey = prey.reduce((closest, current) => {
+                        if (!closest) return current;
+                        const distP = getDistance(predator, closest);
+                        const distC = getDistance(predator, current);
+                        return distC < distP ? current : closest;
+                    }, prey[0]);
+                    
+                    if (closestPrey) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = organismData[predator.type].color;
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([5, 5]); 
+                        
+                        ctx.moveTo(predator.x + ORGANISM_SIZE / 2, predator.y - ORGANISM_SIZE / 2);
+                        ctx.lineTo(closestPrey.x + ORGANISM_SIZE / 2, closestPrey.y - ORGANISM_SIZE / 2);
+                        ctx.stroke();
+                        ctx.setLineDash([]); 
+                        ctx.closePath();
+                    }
+                }
+            });
+        });
+    }
+    
+    function getDistance(orgA, orgB) {
+        const dx = orgA.x - orgB.x;
+        const dy = orgA.y - orgB.y;
+        return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    // --- 生物管理函數 (保持不變) ---
+    
+    function addOrganism(type) {
+        const x = Math.floor(Math.random() * (canvas.width - ORGANISM_SIZE));
+        const y = Math.floor(Math.random() * (canvas.height - ORGANISM_SIZE)) + ORGANISM_SIZE;
+        
+        organisms.push({ 
+            id: Date.now() + Math.random(),
+            type: type, 
+            x: x, 
+            y: y, 
+            width: ORGANISM_SIZE, 
+            height: ORGANISM_SIZE 
+        });
+        
+        organismCounts[type]++;
+        updateSimulationStatus();
+        updateDisplay();
+        drawOrganisms();
+    }
+    
+    function removeOrganismById(organismId) {
+        const index = organisms.findIndex(org => org.id === organismId);
+        if (index > -1) {
+            const type = organisms[index].type;
+            organisms.splice(index, 1);
+            organismCounts[type]--;
+            updateSimulationStatus();
+            updateDisplay();
+            return true;
+        }
+        return false;
+    }
+    
+    function removeOrganismByType(type) {
+        const index = organisms.findIndex(org => org.type === type);
+        if (index > -1) {
+            return removeOrganismById(organisms[index].id);
+        }
+        return false;
+    }
+
+    /**
+     * 模擬邏輯：運行一個時間步進，包含捕食、繁殖和飢餓。
+     */
+    function runSimulationStep() {
+        const currentCounts = { ...organismCounts };
+        const successfulHunters = { rabbit: 0, fox: 0, eagle: 0 };
+
+        // --- 階段 1: 生產者補充 (Grass) ---
+        for (let i = 0; i < 3; i++) { 
+            if (organismCounts.grass < 100) { 
+                addOrganism('grass');
+            }
+        }
+
+        // --- 階段 2: 捕食和飢餓 ---
+        const chain = ['eagle', 'fox', 'rabbit']; 
+
+        chain.forEach(predatorType => {
+            const foodTypes = organismData[predatorType].food;
+            let predatorCount = currentCounts[predatorType];
+
+            for (let i = 0; i < predatorCount; i++) {
+                let foodConsumed = false;
+
+                if (foodTypes) {
+                    const prioritizedFood = foodTypes.sort((a, b) => {
+                        const priority = { 'rabbit': 1, 'fox': 2 }; 
+                        return (priority[a] || 99) - (priority[b] || 99);
+                    });
+
+                    for (const foodType of prioritizedFood) {
+                        if (currentCounts[foodType] > 0) {
+                            removeOrganismByType(foodType);
+                            currentCounts[foodType]--; 
+                            foodConsumed = true;
+                            successfulHunters[predatorType]++;
+                            break; 
+                        }
+                    }
+                }
+
+                // 飢餓判斷 (*** 關鍵調整：降低飢餓死亡機率 $0.20$ ***)
+                if (!foodConsumed && predatorCount > 0) {
+                    if (Math.random() < 0.20) { 
+                        removeOrganismByType(predatorType);
+                    }
+                }
+            }
+        });
+        
+        // --- 階段 3: 繁殖 (根據調整後的 repro_chance 進行) ---
+        chain.forEach(organismType => {
+            const data = organismData[organismType];
+            const chance = data.repro_chance;
+            
+            for (let i = 0; i < successfulHunters[organismType]; i++) {
+                if (Math.random() < chance) {
+                    addOrganism(organismType);
+                }
+            }
+        });
+        
+        if (organisms.length === 0) {
+            stopSimulation();
+        }
+        
+        drawOrganisms();
+        updateDisplay();
+    }
+
+    // --- 模擬控制函數 (保持不變) ---
+
+    function startSimulation() {
+        if (simulationTimer === null) {
+            simulationTimer = setInterval(runSimulationStep, SIMULATION_INTERVAL_MS);
+            document.getElementById('simulation-status').textContent = '🟢 運行中';
+            document.getElementById('simulation-status').style.color = '#4CAF50';
+        }
+    }
+
+    function stopSimulation() {
+        clearInterval(simulationTimer);
+        simulationTimer = null;
+        document.getElementById('simulation-status').textContent = '🔴 已停止';
+        document.getElementById('simulation-status').style.color = 'red';
+    }
+
+    function updateSimulationStatus() {
+        if (organisms.length > 0 && simulationTimer === null) {
+            startSimulation();
+        } else if (organisms.length === 0 && simulationTimer !== null) {
+            stopSimulation();
+        }
+    }
+    
+    // --- 拖放邏輯 (保持不變) ---
+
+    function getOrganismAt(x, y) {
+        return organisms.find(org => 
+            x >= org.x && x <= org.x + org.width &&
+            y >= org.y - org.height && y <= org.y
+        );
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+
+        draggedOrganism = getOrganismAt(mouseX, mouseY);
+
+        if (draggedOrganism) {
+            startX = mouseX - draggedOrganism.x;
+            startY = mouseY - draggedOrganism.y;
+            canvas.style.cursor = 'grabbing';
+        }
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+        if (!draggedOrganism) return;
+
+        const rect = canvas.getBoundingClientRect();
+        let mouseX = e.clientX - rect.left;
+        let mouseY = e.clientY - rect.top;
+
+        let newX = mouseX - startX;
+        let newY = mouseY - startY;
+        
+        draggedOrganism.x = Math.max(0, Math.min(newX, canvas.width - ORGANISM_SIZE));
+        draggedOrganism.y = Math.max(ORGANISM_SIZE, Math.min(newY, canvas.height));
+        
+        drawOrganisms();
+        
+        if (isOverTrash(e.clientX, e.clientY)) {
+            trash.classList.add('active');
+        } else {
+            trash.classList.remove('active');
+        }
+    });
+
+    canvas.addEventListener('mouseup', (e) => {
+        if (!draggedOrganism) return;
+
+        const isOver = isOverTrash(e.clientX, e.clientY);
+        
+        if (isOver) {
+            removeOrganismById(draggedOrganism.id);
+        }
+        
+        draggedOrganism = null;
+        canvas.style.cursor = 'grab';
+        trash.classList.remove('active');
+        drawOrganisms();
+    });
+    
+    function isOverTrash(clientX, clientY) {
+        const trashRect = trash.getBoundingClientRect();
+        return (
+            clientX >= trashRect.left &&
+            clientX <= trashRect.right &&
+            clientY >= trashRect.top &&
+            clientY <= trashRect.bottom
+        );
+    }
+
+    // --- 數據顯示和影響分析 (保持不變) ---
+
+    function updateDisplay() {
+        let totalCount = organisms.length;
+        let impactMessage = "";
+        const counts = organismCounts;
+
+        document.getElementById('total-count').textContent = totalCount;
+        for (const type in counts) {
+            document.getElementById(`${type}-count`).textContent = counts[type];
+        }
+
+        if (totalCount === 0) {
+            impactMessage = "請新增生物以開始模擬生態系統。";
+        } else if (counts.grass === 0 && totalCount > 0) {
+            impactMessage = "🚨 **嚴重警告：** 生產者 (草) 滅絕！食物鏈根基崩潰。";
+            impactMessage = `<span style="color: #dc3545;">${impactMessage}</span>`;
+        } else if (counts.eagle > 0 && counts.fox === 0 && counts.rabbit === 0) {
+            impactMessage = "☠️ **老鷹飢餓：** 老鷹的食物已全部消失，牠們將開始快速餓死。";
+            impactMessage = `<span style="color: #dc3545;">${impactMessage}</span>`;
+        } else if (counts.eagle > counts.rabbit * 0.3 + counts.fox * 0.5) {
+            impactMessage = "⚠️ **頂級捕食過多：** 老鷹數量過高，對兔子和狐狸的消耗壓力極大，兩者將會快速減少。";
+            impactMessage = `<span style="color: orange;">${impactMessage}</span>`;
+        } else if (counts.rabbit > counts.grass * 0.5) {
+            impactMessage = "⚠️ **兔子過多：** 初級消費者數量過高，對草的消耗將加劇。";
+            impactMessage = `<span style="color: orange;">${impactMessage}</span>`;
+        } else {
+            impactMessage = "✅ **動態平衡：** 系統正在運行中。老鷹作為頂級捕食者，調控著兔子和狐狸的數量。";
+            impactMessage = `<span style="color: #4CAF50;">${impactMessage}</span>`;
+        }
+
+        document.getElementById('impact-message').innerHTML = impactMessage;
+    }
+    
+    // --- 初始化函數：自動填充初始數量並啟動模擬 (保持不變) ---
+    function initializeEcosystem() {
+        organisms = [];
+        organismCounts = { grass: 0, rabbit: 0, fox: 0, eagle: 0 };
+        
+        for (let i = 0; i < INITIAL_COUNTS.grass; i++) {
+            addOrganism('grass');
+        }
+        for (let i = 0; i < INITIAL_COUNTS.rabbit; i++) {
+            addOrganism('rabbit');
+        }
+        for (let i = 0; i < INITIAL_COUNTS.fox; i++) {
+            addOrganism('fox');
+        }
+        for (let i = 0; i < INITIAL_COUNTS.eagle; i++) {
+            addOrganism('eagle');
+        }
+        
+        startSimulation();
+    }
+
+    document.addEventListener('DOMContentLoaded', initializeEcosystem);
+</script>
+</body>
+</html>
